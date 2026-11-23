@@ -13,7 +13,7 @@ class RoomController extends Controller
     public function index()
     {
         return response()->json(
-            Room::query()->with('roomType')->orderBy('room_number')->paginate(15)
+            Room::query()->with('roomType')->orderBy('room_number')->paginate(15)  // optimize the query to only get the necessary fields
         );
     }
 

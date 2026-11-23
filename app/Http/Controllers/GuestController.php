@@ -13,7 +13,7 @@ class GuestController extends Controller
     {
         return response()->json(
             Guest::query()
-                ->with('reservations')
+                ->with('reservations') // sala
                 ->orderBy('name')
                 ->paginate(15)
         );
@@ -46,6 +46,7 @@ class GuestController extends Controller
 
     public function update(Request $request, int $guest, HotelService $hotelService)
     {
+        // same also - must be in the FORM REQUEST class
         $validated = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'email' => [

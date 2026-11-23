@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Reservation extends Model
 {
-    public const STATUSES = ['confirmed', 'checked_in', 'checked_out', 'cancelled'];
+    public const STATUSES = ['confirmed', 'checked_in', 'checked_out', 'cancelled']; // this must be in enumn class
 
     protected $fillable = [
         'guest_id',

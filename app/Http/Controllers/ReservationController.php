@@ -15,7 +15,7 @@ class ReservationController extends Controller
     {
         return response()->json(
             Reservation::query()
-                ->with(['guest', 'room.roomType', 'billingReceipt'])
+                ->with(['guest', 'room.roomType', 'billingReceipt']) // sala
                 ->latest()
                 ->paginate(15)
         );
@@ -24,9 +24,9 @@ class ReservationController extends Controller
     public function create()
     {
         return response()->json([
-            'guests' => Guest::query()->orderBy('name')->get(),
+            'guests' => Guest::query()->orderBy('name')->get(), // optimize the query to only get the necessary fields
             'rooms' => Room::query()
-                ->with('roomType')
+                ->with('roomType') // optimize the query to only get the necessary fields
                 ->where('status', '!=', 'maintenance')
                 ->orderBy('room_number')
                 ->get(),

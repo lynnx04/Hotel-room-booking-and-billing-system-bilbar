@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\BillingReceiptController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GuestController;
 use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\RoomController;
@@ -17,9 +18,7 @@ Route::get('/', function () {
 })->name('home');
 
 Route::middleware(['auth'])->group(function () {
-    Route::get('dashboard', function () {
-        return Inertia::render('dashboard');
-    })->name('dashboard');
+    Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::resource('rooms', RoomController::class)->only(['index', 'create', 'store', 'update']);
     Route::resource('room-types', RoomTypeController::class)->only(['index', 'create', 'store', 'update']);

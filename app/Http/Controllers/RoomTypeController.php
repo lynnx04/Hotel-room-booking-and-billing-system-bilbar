@@ -12,7 +12,7 @@ class RoomTypeController extends Controller
     public function index()
     {
         return response()->json(
-            RoomType::query()->withCount('rooms')->orderBy('name')->paginate(15)
+            RoomType::query()->withCount('rooms')->orderBy('name')->paginate(15) // optimize the query to only get the necessary fields
         );
     }
 
@@ -23,6 +23,7 @@ class RoomTypeController extends Controller
 
     public function store(Request $request, HotelService $hotelService)
     {
+        // same also - must be in the FORM REQUEST class
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255', Rule::unique('room_types', 'name')],
             'description' => ['nullable', 'string', 'max:2000'],
@@ -38,6 +39,8 @@ class RoomTypeController extends Controller
 
     public function update(Request $request, int $roomType, HotelService $hotelService)
     {
+
+    // same also - must be in the FORM REQUEST class
         $validated = $request->validate([
             'name' => [
                 'sometimes',
