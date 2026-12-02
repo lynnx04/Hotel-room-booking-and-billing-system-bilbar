@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Models\Room;
+use App\Models\RoomStatus;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -18,7 +18,7 @@ class StoreRoomRequest extends FormRequest
         return [
             'room_type_id' => ['required', 'integer', 'exists:room_types,id'],
             'room_number' => ['required', 'string', 'max:20', 'unique:rooms,room_number'],
-            'status' => ['sometimes', 'required', Rule::in(Room::STATUSES)],
+            'status' => ['sometimes', 'required', Rule::in(RoomStatus::values())],
         ];
     }
 

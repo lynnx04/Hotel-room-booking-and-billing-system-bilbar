@@ -8,8 +8,6 @@ use Illuminate\Database\Eloquent\Model;
 
 class Room extends Model
 {
-    public const STATUSES = ['available', 'occupied', 'maintenance']; // same - must be in enum class
-
     protected $fillable = [
         'room_type_id',
         'room_number',

@@ -2,70 +2,73 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreGuestRequest;
+use App\Http\Requests\UpdateGuestRequest;
 use App\Models\Guest;
 use App\Services\HotelService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class GuestController extends Controller
 {
-    public function index()
+    public function index(Request $request): JsonResponse|Response
     {
-        return response()->json(
-            Guest::query()
-                ->with('reservations') // sala
-                ->orderBy('name')
-                ->paginate(15)
-        );
-    }
+        $guests = Guest::query()
+            ->with('reservations')
+            ->withCount('reservations')
+            ->orderBy('name')
+            ->paginate(15);
 
-    public function create()
-    {
-        return response()->json([
-            'fields' => ['name', 'email', 'phone'],
+        if ($request->expectsJson()) {
+            return response()->json($guests);
+        }
+
+        return Inertia::render('hotel/guests', [
+            'mode' => 'index',
+            'guests' => $guests,
+            'success' => $request->session()->get('success'),
         ]);
     }
 
-    public function store(Request $request, HotelService $hotelService)
+    public function create(Request $request): JsonResponse|Response
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', Rule::unique('guests', 'email')],
-            'phone' => ['required', 'string', 'max:32'],
-        ], [
-            'name.required' => 'Enter the guest name.',
-            'email.required' => 'Enter the guest email address.',
-            'email.email' => 'Enter a valid email address.',
-            'email.unique' => 'This email address is already registered.',
-            'phone.required' => 'Enter the guest phone number.',
-        ]);
-        $guest = $hotelService->createGuest($validated);
+        if ($request->expectsJson()) {
+            return response()->json([
+                'fields' => ['name', 'email', 'phone'],
+            ]);
+        }
 
-        return response()->json(['data' => $guest], 201);
+        return Inertia::render('hotel/guests', [
+            'mode' => 'create',
+        ]);
     }
 
-    public function update(Request $request, int $guest, HotelService $hotelService)
+    public function store(StoreGuestRequest $request, HotelService $hotelService): JsonResponse|RedirectResponse
     {
-        // same also - must be in the FORM REQUEST class
-        $validated = $request->validate([
-            'name' => ['sometimes', 'required', 'string', 'max:255'],
-            'email' => [
-                'sometimes',
-                'required',
-                'email',
-                'max:255',
-                Rule::unique('guests', 'email')->ignore($guest),
-            ],
-            'phone' => ['sometimes', 'required', 'string', 'max:32'],
-        ], [
-            'name.required' => 'Enter the guest name.',
-            'email.email' => 'Enter a valid email address.',
-            'email.unique' => 'This email address is already registered.',
-            'phone.required' => 'Enter the guest phone number.',
-        ]);
+        $guest = $hotelService->createGuest($request->validated());
 
-        return response()->json([
-            'data' => $hotelService->updateGuest($guest, $validated),
-        ]);
+        if ($request->expectsJson()) {
+            return response()->json(['data' => $guest], 201);
+        }
+
+        return to_route('guests.index')->with('success', 'Guest created successfully.');
+    }
+
+    public function update(
+        UpdateGuestRequest $request,
+        int $guest,
+        HotelService $hotelService,
+    ): JsonResponse|RedirectResponse
+    {
+        $updatedGuest = $hotelService->updateGuest($guest, $request->validated());
+
+        if ($request->expectsJson()) {
+            return response()->json(['data' => $updatedGuest]);
+        }
+
+        return to_route('guests.index')->with('success', 'Guest updated successfully.');
     }
 }

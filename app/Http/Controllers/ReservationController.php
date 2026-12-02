@@ -6,45 +6,99 @@ use App\Http\Requests\StoreReservationRequest;
 use App\Http\Requests\UpdateReservationRequest;
 use App\Models\Guest;
 use App\Models\Reservation;
+use App\Models\ReservationStatus;
 use App\Models\Room;
 use App\Services\HotelService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class ReservationController extends Controller
 {
-    public function index()
+    public function index(Request $request): JsonResponse|Response
     {
-        return response()->json(
-            Reservation::query()
-                ->with(['guest', 'room.roomType', 'billingReceipt']) // sala
-                ->latest()
-                ->paginate(15)
-        );
+        $reservations = Reservation::query()
+            ->select([
+                'id',
+                'guest_id',
+                'room_id',
+                'check_in_date',
+                'check_out_date',
+                'total_nights',
+                'total_cost',
+                'status',
+            ])
+            ->with([
+                'guest:id,name,email',
+                'room:id,room_type_id,room_number',
+                'room.roomType:id,name',
+                'billingReceipt:id,reservation_id,payment_method,amount_paid,paid_at',
+            ])
+            ->latest()
+            ->paginate(15);
+
+        if ($request->expectsJson()) {
+            return response()->json($reservations);
+        }
+
+        return Inertia::render('hotel/reservations', [
+            'mode' => 'index',
+            'reservations' => $reservations,
+            'success' => $request->session()->get('success'),
+        ]);
     }
 
-    public function create()
+    public function create(Request $request): JsonResponse|Response
     {
-        return response()->json([
-            'guests' => Guest::query()->orderBy('name')->get(), // optimize the query to only get the necessary fields
+        $formData = [
+            'guests' => Guest::query()
+                ->select(['id', 'name', 'email'])
+                ->orderBy('name')
+                ->get(),
             'rooms' => Room::query()
-                ->with('roomType') // optimize the query to only get the necessary fields
+                ->select(['id', 'room_type_id', 'room_number', 'status'])
+                ->with('roomType:id,name,night_rate')
                 ->where('status', '!=', 'maintenance')
                 ->orderBy('room_number')
                 ->get(),
-            'statuses' => Reservation::STATUSES,
+            'statuses' => ReservationStatus::values(),
+        ];
+
+        if ($request->expectsJson()) {
+            return response()->json($formData);
+        }
+
+        return Inertia::render('hotel/reservations', [
+            'mode' => 'create',
+            ...$formData,
         ]);
     }
 
-    public function store(StoreReservationRequest $request, HotelService $hotelService)
+    public function store(StoreReservationRequest $request, HotelService $hotelService): JsonResponse|RedirectResponse
     {
         $reservation = $hotelService->createReservation($request->validated());
 
-        return response()->json(['data' => $reservation], 201);
+        if ($request->expectsJson()) {
+            return response()->json(['data' => $reservation], 201);
+        }
+
+        return to_route('reservations.index')->with('success', 'Reservation created successfully.');
     }
 
-    public function update(UpdateReservationRequest $request, int $reservation, HotelService $hotelService)
+    public function update(
+        UpdateReservationRequest $request,
+        int $reservation,
+        HotelService $hotelService,
+    ): JsonResponse|RedirectResponse
     {
-        return response()->json([
-            'data' => $hotelService->updateReservation($reservation, $request->validated()),
-        ]);
+        $updatedReservation = $hotelService->updateReservation($reservation, $request->validated());
+
+        if ($request->expectsJson()) {
+            return response()->json(['data' => $updatedReservation]);
+        }
+
+        return to_route('reservations.index')->with('success', 'Reservation updated successfully.');
     }
 }

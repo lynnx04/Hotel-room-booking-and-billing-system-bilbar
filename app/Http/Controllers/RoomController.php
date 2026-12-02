@@ -5,37 +5,76 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreRoomRequest;
 use App\Http\Requests\UpdateRoomRequest;
 use App\Models\Room;
+use App\Models\RoomStatus;
 use App\Models\RoomType;
 use App\Services\HotelService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class RoomController extends Controller
 {
-    public function index()
+    public function index(Request $request): JsonResponse|Response
     {
-        return response()->json(
-            Room::query()->with('roomType')->orderBy('room_number')->paginate(15)  // optimize the query to only get the necessary fields
-        );
-    }
+        $rooms = Room::query()
+            ->select(['id', 'room_type_id', 'room_number', 'status'])
+            ->with('roomType:id,name,description,night_rate')
+            ->orderBy('room_number')
+            ->paginate(15);
 
-    public function create()
-    {
-        return response()->json([
-            'room_types' => RoomType::query()->orderBy('name')->get(),
-            'statuses' => Room::STATUSES,
+        if ($request->expectsJson()) {
+            return response()->json($rooms);
+        }
+
+        return Inertia::render('hotel/rooms', [
+            'mode' => 'index',
+            'rooms' => $rooms,
+            'success' => $request->session()->get('success'),
         ]);
     }
 
-    public function store(StoreRoomRequest $request, HotelService $hotelService)
+    public function create(Request $request): JsonResponse|Response
+    {
+        $formData = [
+            'room_types' => RoomType::query()->orderBy('name')->get(),
+            'statuses' => RoomStatus::values(),
+        ];
+
+        if ($request->expectsJson()) {
+            return response()->json($formData);
+        }
+
+        return Inertia::render('hotel/rooms', [
+            'mode' => 'create',
+            ...$formData,
+        ]);
+    }
+
+    public function store(StoreRoomRequest $request, HotelService $hotelService): JsonResponse|RedirectResponse
     {
         $room = $hotelService->createRoom($request->validated());
 
-        return response()->json(['data' => $room], 201);
+        if ($request->expectsJson()) {
+            return response()->json(['data' => $room], 201);
+        }
+
+        return to_route('rooms.index')->with('success', 'Room created successfully.');
     }
 
-    public function update(UpdateRoomRequest $request, int $room, HotelService $hotelService)
+    public function update(
+        UpdateRoomRequest $request,
+        int $room,
+        HotelService $hotelService,
+    ): JsonResponse|RedirectResponse
     {
-        return response()->json([
-            'data' => $hotelService->updateRoom($room, $request->validated()),
-        ]);
+        $updatedRoom = $hotelService->updateRoom($room, $request->validated());
+
+        if ($request->expectsJson()) {
+            return response()->json(['data' => $updatedRoom]);
+        }
+
+        return to_route('rooms.index')->with('success', 'Room updated successfully.');
     }
 }

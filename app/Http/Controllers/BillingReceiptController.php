@@ -1,57 +1,89 @@
 <?php
+
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\Http\Requests\StoreBillingReceiptRequest;
+use App\Http\Requests\UpdateBillingReceiptRequest;
 use App\Models\BillingReceipt;
 use App\Models\Reservation;
 use App\Services\HotelService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class BillingReceiptController extends Controller
 {
-    public function index()
+    public function index(Request $request): JsonResponse|Response
     {
-        return response()->json(
-            BillingReceipt::query()
-                ->with([
-                    'reservation:id,guest_id,room_id,check_in_date,check_out_date,total_nights,total_cost,status',
-                    'reservation.guest:id,name,email,phone',
-                    'reservation.room:id,room_type_id,room_number,status',
-                    'reservation.room.roomType:id,name,night_rate',
-                ])
-                ->latest('paid_at')
-                ->paginate(15)
-        );
-    }
+        $receipts = BillingReceipt::query()
+            ->with([
+                'reservation:id,guest_id,room_id,check_in_date,check_out_date,total_nights,total_cost,status',
+                'reservation.guest:id,name,email,phone',
+                'reservation.room:id,room_type_id,room_number,status',
+                'reservation.room.roomType:id,name,night_rate',
+            ])
+            ->latest('paid_at')
+            ->paginate(15);
 
-    public function create()
-    {
-        return response()->json([
-            'reservations' => Reservation::query()
-                ->select(['id', 'guest_id', 'room_id', 'total_cost'])
-                ->with([
-                    'guest:id,name',
-                    'room:id,room_number',
-                ])
-                ->whereDoesntHave('billingReceipt')
-                ->latest()
-                ->get(),
+        if ($request->expectsJson()) {
+            return response()->json($receipts);
+        }
+
+        return Inertia::render('hotel/billing-receipts', [
+            'mode' => 'index',
+            'billingReceipts' => $receipts,
+            'success' => $request->session()->get('success'),
         ]);
     }
 
-    public function store(Request $request, HotelService $hotelService)
+    public function create(Request $request): JsonResponse|Response
     {
-        $receipt = $hotelService->createBillingReceipt($request->all());
+        $reservations = Reservation::query()
+            ->select(['id', 'guest_id', 'room_id', 'total_cost'])
+            ->with([
+                'guest:id,name',
+                'room:id,room_number',
+            ])
+            ->whereDoesntHave('billingReceipt')
+            ->latest()
+            ->get();
 
-        return response()->json(['data' => $receipt], 201);
+        if ($request->expectsJson()) {
+            return response()->json([
+                'reservations' => $reservations,
+            ]);
+        }
+
+        return Inertia::render('hotel/billing-receipts', [
+            'mode' => 'create',
+            'reservations' => $reservations,
+        ]);
+    }
+
+    public function store(StoreBillingReceiptRequest $request, HotelService $hotelService): JsonResponse|RedirectResponse
+    {
+        $receipt = $hotelService->createBillingReceipt($request->validated());
+
+        if ($request->expectsJson()) {
+            return response()->json(['data' => $receipt], 201);
+        }
+
+        return to_route('billing-receipts.index')->with('success', 'Receipt created successfully.');
     }
 
     public function update(
-        Request $request,
+        UpdateBillingReceiptRequest $request,
         int $billingReceipt,
         HotelService $hotelService,
-    ) {
-        return response()->json([
-            'data' => $hotelService->updateBillingReceipt($billingReceipt, $request->all()),
-        ]);
+    ): JsonResponse|RedirectResponse {
+        $receipt = $hotelService->updateBillingReceipt($billingReceipt, $request->validated());
+
+        if ($request->expectsJson()) {
+            return response()->json(['data' => $receipt]);
+        }
+
+        return to_route('billing-receipts.index')->with('success', 'Receipt updated successfully.');
     }
 }

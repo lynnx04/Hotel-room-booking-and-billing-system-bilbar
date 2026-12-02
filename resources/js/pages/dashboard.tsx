@@ -33,7 +33,7 @@ type Guest = {
     name: string;
     email: string;
     phone: string;
-    reservations?: Reservation[];
+    reservations_count?: number;
 };
 
 type RoomType = {
@@ -915,7 +915,7 @@ export default function Dashboard() {
                                         secondary: guest.email,
                                         cells: [
                                             guest.phone,
-                                            `${guest.reservations?.length ?? 0} reservation${guest.reservations?.length === 1 ? '' : 's'}`,
+                                            `${guest.reservations_count ?? 0} reservation${guest.reservations_count === 1 ? '' : 's'}`,
                                         ],
                                         edit: () => openEdit('guests', guest),
                                     }))}

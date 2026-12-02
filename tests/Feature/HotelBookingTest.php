@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\Guest;
 use App\Models\Reservation;
+use App\Models\ReservationStatus;
 use App\Models\Room;
+use App\Models\RoomStatus;
 use App\Models\RoomType;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
@@ -47,7 +49,8 @@ class HotelBookingTest extends TestCase
 
         $this->getJson('/rooms/create')
             ->assertOk()
-            ->assertJsonPath('room_types.0.id', $roomType->id);
+            ->assertJsonPath('room_types.0.id', $roomType->id)
+            ->assertJsonPath('statuses', RoomStatus::values());
 
         $roomResponse = $this->postJson('/rooms', [
             'room_type_id' => $roomType->id,
@@ -119,6 +122,116 @@ class HotelBookingTest extends TestCase
             ->assertJsonValidationErrors('email');
     }
 
+    public function test_hotel_resource_routes_render_their_inertia_pages_for_browser_visits(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        foreach ([
+            '/guests' => 'hotel/guests',
+            '/guests/create' => 'hotel/guests',
+            '/reservations' => 'hotel/reservations',
+            '/reservations/create' => 'hotel/reservations',
+            '/rooms' => 'hotel/rooms',
+            '/rooms/create' => 'hotel/rooms',
+            '/room-types' => 'hotel/room-types',
+            '/room-types/create' => 'hotel/room-types',
+            '/billing-receipts' => 'hotel/billing-receipts',
+            '/billing-receipts/create' => 'hotel/billing-receipts',
+        ] as $path => $component) {
+            $this->get($path)
+                ->assertOk()
+                ->assertInertia(fn ($page) => $page->component($component));
+        }
+    }
+
+    public function test_hotel_resource_forms_submit_through_inertia_and_redirect_to_their_indexes(): void
+    {
+        $this->actingAs(User::factory()->create())->withHeaders([
+            'Accept' => 'text/html, application/xhtml+xml',
+            'X-Inertia' => 'true',
+            'X-Requested-With' => 'XMLHttpRequest',
+        ]);
+
+        $this->post('/guests', [
+            'name' => 'Inertia Guest',
+            'email' => 'inertia@example.com',
+            'phone' => '+15551234567',
+        ])->assertRedirect(route('guests.index'));
+        $guest = Guest::query()->where('email', 'inertia@example.com')->firstOrFail();
+
+        $this->post('/room-types', [
+            'name' => 'Inertia Standard',
+            'description' => 'Standard room',
+            'night_rate' => 125.50,
+        ])->assertRedirect(route('room-types.index'));
+        $roomType = RoomType::query()->where('name', 'Inertia Standard')->firstOrFail();
+
+        $this->post('/rooms', [
+            'room_type_id' => $roomType->id,
+            'room_number' => '901',
+        ])->assertRedirect(route('rooms.index'));
+        $room = Room::query()->where('room_number', '901')->firstOrFail();
+
+        $this->post('/reservations', [
+            'guest_id' => $guest->id,
+            'room_id' => $room->id,
+            'check_in_date' => '2026-12-01',
+            'check_out_date' => '2026-12-02',
+        ])->assertRedirect(route('reservations.index'));
+        $reservation = Reservation::query()->where('guest_id', $guest->id)->firstOrFail();
+
+        $this->post('/billing-receipts', [
+            'reservation_id' => $reservation->id,
+            'payment_method' => 'cash',
+            'amount_paid' => 125.50,
+        ])->assertRedirect(route('billing-receipts.index'));
+
+        $this->put('/guests/'.$guest->id, ['phone' => '+15557654321'])
+            ->assertRedirect(route('guests.index'));
+        $this->put('/room-types/'.$roomType->id, ['night_rate' => 150])
+            ->assertRedirect(route('room-types.index'));
+        $this->put('/reservations/'.$reservation->id, ['status' => 'confirmed'])
+            ->assertRedirect(route('reservations.index'));
+        $receipt = $reservation->billingReceipt()->firstOrFail();
+        $this->put('/billing-receipts/'.$receipt->id, ['amount_paid' => 100])
+            ->assertRedirect(route('billing-receipts.index'));
+        $this->put('/rooms/'.$room->id, ['status' => 'maintenance'])
+            ->assertRedirect(route('rooms.index'));
+    }
+
+    public function test_reservation_lookup_and_index_endpoints_return_required_fields(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $guest = Guest::create([
+            'name' => 'Alex Guest',
+            'email' => 'alex@example.com',
+            'phone' => '+15551234567',
+        ]);
+        $room = $this->createRoom();
+        $reservation = Reservation::create([
+            'guest_id' => $guest->id,
+            'room_id' => $room->id,
+            'check_in_date' => '2026-11-10',
+            'check_out_date' => '2026-11-12',
+            'total_nights' => 2,
+            'total_cost' => 251,
+            'status' => 'confirmed',
+        ]);
+
+        $this->getJson('/reservations/create')
+            ->assertOk()
+            ->assertJsonPath('guests.0.email', 'alex@example.com')
+            ->assertJsonPath('rooms.0.room_number', '101')
+            ->assertJsonPath('rooms.0.room_type.name', 'Standard')
+            ->assertJsonPath('statuses', ReservationStatus::values());
+
+        $this->getJson('/reservations')
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $reservation->id)
+            ->assertJsonPath('data.0.guest.name', 'Alex Guest')
+            ->assertJsonPath('data.0.room.room_type.name', 'Standard');
+    }
+
     public function test_reservation_totals_dates_and_payment_are_created_by_the_service(): void
     {
         $this->actingAs(User::factory()->create());
@@ -134,6 +247,7 @@ class HotelBookingTest extends TestCase
             'room_id' => $room->id,
             'check_in_date' => '2026-11-10',
             'check_out_date' => '2026-11-13',
+            'status' => 'pending',
             'total_cost' => 0,
             'total_nights' => 999,
             'payment_method' => 'cash',
@@ -141,6 +255,7 @@ class HotelBookingTest extends TestCase
             ->assertJsonPath('data.total_nights', 3)
             ->assertJsonPath('data.total_cost', '376.50')
             ->assertJsonPath('data.check_in_date', '2026-11-10')
+            ->assertJsonPath('data.status', 'pending')
             ->assertJsonPath('data.billing_receipt.payment_method', 'cash');
 
         $this->assertDatabaseHas('billing_receipts', [

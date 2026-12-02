@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Models\Reservation;
+use App\Models\ReservationStatus;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -20,7 +20,7 @@ class UpdateReservationRequest extends FormRequest
             'room_id' => ['sometimes', 'required', 'integer', 'exists:rooms,id'],
             'check_in_date' => ['sometimes', 'required', 'date_format:Y-m-d'],
             'check_out_date' => ['sometimes', 'required', 'date_format:Y-m-d'],
-            'status' => ['sometimes', 'required', Rule::in(Reservation::STATUSES)],
+            'status' => ['sometimes', 'required', Rule::in(ReservationStatus::values())],
         ];
     }
 

@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Models\Room;
+use App\Models\RoomStatus;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -24,7 +24,7 @@ class UpdateRoomRequest extends FormRequest
                 'max:20',
                 Rule::unique('rooms', 'room_number')->ignore($this->route('room')),
             ],
-            'status' => ['sometimes', 'required', Rule::in(Room::STATUSES)],
+            'status' => ['sometimes', 'required', Rule::in(RoomStatus::values())],
         ];
     }
 

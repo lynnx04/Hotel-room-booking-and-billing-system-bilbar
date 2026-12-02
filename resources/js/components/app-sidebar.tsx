@@ -3,7 +3,7 @@ import { NavUser } from '@/components/nav-user';
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/react';
-import { Building2 } from 'lucide-react';
+import { BedDouble, Building2, CalendarDays, DoorOpen, Users, Wallet } from 'lucide-react';
 import AppLogo from './app-logo';
 
 const mainNavItems: NavItem[] = [
@@ -11,6 +11,31 @@ const mainNavItems: NavItem[] = [
         title: 'Hotel overview',
         url: '/dashboard',
         icon: Building2,
+    },
+    {
+        title: 'Guests',
+        url: '/guests',
+        icon: Users,
+    },
+    {
+        title: 'Reservations',
+        url: '/reservations',
+        icon: CalendarDays,
+    },
+    {
+        title: 'Rooms',
+        url: '/rooms',
+        icon: DoorOpen,
+    },
+    {
+        title: 'Room types',
+        url: '/room-types',
+        icon: BedDouble,
+    },
+    {
+        title: 'Billing receipts',
+        url: '/billing-receipts',
+        icon: Wallet,
     },
 ];
 

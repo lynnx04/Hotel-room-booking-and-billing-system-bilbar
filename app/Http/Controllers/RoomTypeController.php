@@ -2,62 +2,73 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreRoomTypeRequest;
+use App\Http\Requests\UpdateRoomTypeRequest;
 use App\Models\RoomType;
 use App\Services\HotelService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class RoomTypeController extends Controller
 {
-    public function index()
+    public function index(Request $request): JsonResponse|Response
     {
-        return response()->json(
-            RoomType::query()->withCount('rooms')->orderBy('name')->paginate(15) // optimize the query to only get the necessary fields
-        );
+        $roomTypes = RoomType::query()
+            ->select(['id', 'name', 'description', 'night_rate'])
+            ->withCount('rooms')
+            ->orderBy('name')
+            ->paginate(15);
+
+        if ($request->expectsJson()) {
+            return response()->json($roomTypes);
+        }
+
+        return Inertia::render('hotel/room-types', [
+            'mode' => 'index',
+            'roomTypes' => $roomTypes,
+            'success' => $request->session()->get('success'),
+        ]);
     }
 
-    public function create()
+    public function create(Request $request): JsonResponse|Response
     {
-        return response()->json(['fields' => ['name', 'description', 'night_rate']]);
+        $fields = ['name', 'description', 'night_rate'];
+
+        if ($request->expectsJson()) {
+            return response()->json(['fields' => $fields]);
+        }
+
+        return Inertia::render('hotel/room-types', [
+            'mode' => 'create',
+        ]);
     }
 
-    public function store(Request $request, HotelService $hotelService)
+    public function store(StoreRoomTypeRequest $request, HotelService $hotelService): JsonResponse|RedirectResponse
     {
-        // same also - must be in the FORM REQUEST class
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255', Rule::unique('room_types', 'name')],
-            'description' => ['nullable', 'string', 'max:2000'],
-            'night_rate' => ['required', 'numeric', 'gt:0'],
-        ], [
-            'name.unique' => 'This room type already exists.',
-            'night_rate.gt' => 'The nightly rate must be greater than zero.',
-        ]);
-        $roomType = $hotelService->createRoomType($validated);
+        $roomType = $hotelService->createRoomType($request->validated());
 
-        return response()->json(['data' => $roomType], 201);
+        if ($request->expectsJson()) {
+            return response()->json(['data' => $roomType], 201);
+        }
+
+        return to_route('room-types.index')->with('success', 'Room type created successfully.');
     }
 
-    public function update(Request $request, int $roomType, HotelService $hotelService)
+    public function update(
+        UpdateRoomTypeRequest $request,
+        int $roomType,
+        HotelService $hotelService,
+    ): JsonResponse|RedirectResponse
     {
+        $updatedRoomType = $hotelService->updateRoomType($roomType, $request->validated());
 
-    // same also - must be in the FORM REQUEST class
-        $validated = $request->validate([
-            'name' => [
-                'sometimes',
-                'required',
-                'string',
-                'max:255',
-                Rule::unique('room_types', 'name')->ignore($roomType),
-            ],
-            'description' => ['sometimes', 'nullable', 'string', 'max:2000'],
-            'night_rate' => ['sometimes', 'required', 'numeric', 'gt:0'],
-        ], [
-            'name.unique' => 'This room type already exists.',
-            'night_rate.gt' => 'The nightly rate must be greater than zero.',
-        ]);
+        if ($request->expectsJson()) {
+            return response()->json(['data' => $updatedRoomType]);
+        }
 
-        return response()->json([
-            'data' => $hotelService->updateRoomType($roomType, $validated),
-        ]);
+        return to_route('room-types.index')->with('success', 'Room type updated successfully.');
     }
 }
