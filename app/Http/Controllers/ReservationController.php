@@ -17,6 +17,10 @@ use Inertia\Response;
 
 class ReservationController extends Controller
 {
+    public function __construct(
+        private readonly HotelService $hotelService,
+    ) {}
+
     public function index(Request $request): JsonResponse|Response
     {
         $reservations = Reservation::query()
@@ -76,9 +80,9 @@ class ReservationController extends Controller
         ]);
     }
 
-    public function store(StoreReservationRequest $request, HotelService $hotelService): JsonResponse|RedirectResponse
+    public function store(StoreReservationRequest $request): JsonResponse|RedirectResponse
     {
-        $reservation = $hotelService->createReservation($request->validated());
+        $reservation = $this->hotelService->createReservation($request->validated());
 
         if ($request->expectsJson()) {
             return response()->json(['data' => $reservation], 201);
@@ -90,10 +94,9 @@ class ReservationController extends Controller
     public function update(
         UpdateReservationRequest $request,
         int $reservation,
-        HotelService $hotelService,
     ): JsonResponse|RedirectResponse
     {
-        $updatedReservation = $hotelService->updateReservation($reservation, $request->validated());
+        $updatedReservation = $this->hotelService->updateReservation($reservation, $request->validated());
 
         if ($request->expectsJson()) {
             return response()->json(['data' => $updatedReservation]);

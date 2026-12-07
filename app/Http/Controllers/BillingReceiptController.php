@@ -15,6 +15,10 @@ use Inertia\Response;
 
 class BillingReceiptController extends Controller
 {
+    public function __construct(
+        private readonly HotelService $hotelService,
+    ) {}
+
     public function index(Request $request): JsonResponse|Response
     {
         $receipts = BillingReceipt::query()
@@ -62,9 +66,9 @@ class BillingReceiptController extends Controller
         ]);
     }
 
-    public function store(StoreBillingReceiptRequest $request, HotelService $hotelService): JsonResponse|RedirectResponse
+    public function store(StoreBillingReceiptRequest $request): JsonResponse|RedirectResponse
     {
-        $receipt = $hotelService->createBillingReceipt($request->validated());
+        $receipt = $this->hotelService->createBillingReceipt($request->validated());
 
         if ($request->expectsJson()) {
             return response()->json(['data' => $receipt], 201);
@@ -76,9 +80,8 @@ class BillingReceiptController extends Controller
     public function update(
         UpdateBillingReceiptRequest $request,
         int $billingReceipt,
-        HotelService $hotelService,
     ): JsonResponse|RedirectResponse {
-        $receipt = $hotelService->updateBillingReceipt($billingReceipt, $request->validated());
+        $receipt = $this->hotelService->updateBillingReceipt($billingReceipt, $request->validated());
 
         if ($request->expectsJson()) {
             return response()->json(['data' => $receipt]);
