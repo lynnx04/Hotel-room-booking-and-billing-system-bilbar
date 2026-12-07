@@ -21,9 +21,11 @@ class GuestController extends Controller
     public function index(Request $request): JsonResponse|Response
     {
         $guests = Guest::query()
+            ->select(['id', 'name', 'email', 'phone'])
             ->with('reservations')
             ->withCount('reservations')
             ->orderBy('name')
+            ->orderBy('id')
             ->paginate(15);
 
         if ($request->expectsJson()) {
