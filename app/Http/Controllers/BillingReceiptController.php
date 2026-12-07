@@ -22,13 +22,15 @@ class BillingReceiptController extends Controller
     public function index(Request $request): JsonResponse|Response
     {
         $receipts = BillingReceipt::query()
+            ->select(['id', 'reservation_id', 'payment_method', 'amount_paid', 'paid_at'])
             ->with([
                 'reservation:id,guest_id,room_id,check_in_date,check_out_date,total_nights,total_cost,status',
                 'reservation.guest:id,name,email,phone',
                 'reservation.room:id,room_type_id,room_number,status',
                 'reservation.room.roomType:id,name,night_rate',
             ])
-            ->latest('paid_at')
+            ->orderByDesc('paid_at')
+            ->orderByDesc('id')
             ->paginate(15);
 
         if ($request->expectsJson()) {
@@ -55,9 +57,7 @@ class BillingReceiptController extends Controller
             ->get();
 
         if ($request->expectsJson()) {
-            return response()->json([
-                'reservations' => $reservations,
-            ]);
+            return response()->json(['reservations' => $reservations]);
         }
 
         return Inertia::render('hotel/billing-receipts', [
