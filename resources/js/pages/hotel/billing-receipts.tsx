@@ -14,6 +14,13 @@ type Props = {
     success?: string;
 };
 
+const paymentMethods = [
+    { value: 'cash', label: 'Cash' },
+    { value: 'card', label: 'Card' },
+    { value: 'bank_transfer', label: 'Bank transfer' },
+    { value: 'gcash', label: 'GCash' },
+];
+
 export default function BillingReceiptsPage({ mode, billingReceipts, reservations = [], success }: Props) {
     const fields: ResourceField[] = [
         {
@@ -24,7 +31,11 @@ export default function BillingReceiptsPage({ mode, billingReceipts, reservation
                 label: `#${reservation.id} — ${reservation.guest?.name ?? 'Guest'} / ${reservation.room?.room_number ?? 'Room'}`,
             })),
         },
-        { name: 'payment_method', label: 'Payment method' },
+        {
+            name: 'payment_method',
+            label: 'Payment method',
+            options: paymentMethods.map((method) => ({ value: method.value, label: method.label })),
+        },
         { name: 'amount_paid', label: 'Amount paid', type: 'number' },
         { name: 'paid_at', label: 'Paid at', type: 'datetime-local', required: false },
     ];
